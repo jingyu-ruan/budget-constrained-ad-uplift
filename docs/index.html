@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Use a trained uplift model to select ad candidates under a fixed budget.">
+  <title>Ad Uplift Planner</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.mjs"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="masthead-inner">
+      <a href="./" class="brand">Ad Uplift Planner</a>
+      <nav aria-label="Project links">
+        <a href="#evaluation">Evaluation</a>
+        <a href="https://github.com/jingyu-ruan/budget-constrained-ad-uplift">GitHub</a>
+      </nav>
+    </div>
+  </header>
+  <main>
+    <section class="intro">
+      <h1>Who should get the ad?</h1>
+      <p>Rank candidates by the estimated lift in website visits, then select as many as your budget allows.</p>
+    </section>
+    <div class="workspace">
+      <section class="card controls" aria-labelledby="setup-title">
+        <h2 id="setup-title">Campaign inputs</h2>
+        <label class="input-title" for="candidates">Candidates CSV</label>
+        <input type="file" id="candidates" accept=".csv,text/csv">
+        <div class="sample-actions">
+          <button id="sample" class="secondary" type="button">Use sample data</button>
+          <a href="./sample_candidates.csv" download>Download sample CSV</a>
+        </div>
+        <p class="hint">Use numeric features <code>f0</code> through <code>f11</code>. Include an optional <code>user_id</code>. Up to 50,000 rows. Files stay in your browser.</p>
+        <div class="budget-label">
+          <label class="input-title" for="budget">Budget</label>
+          <output id="budget-value" for="budget">10%</output>
+        </div>
+        <input type="range" id="budget" min="0" max="100" value="10" step="1" aria-describedby="budget-hint">
+        <div class="endpoints" aria-hidden="true"><span>0%</span><span>100%</span></div>
+        <p class="hint" id="budget-hint">Each candidate costs one budget slot. The number selected is rounded down.</p>
+        <button id="rank" class="primary" type="button" disabled>Rank candidates</button>
+        <p id="input-status" class="status" role="status">Loading trained model…</p>
+      </section>
+      <section class="card results" aria-labelledby="results-title">
+        <div class="section-top">
+          <div>
+            <h2 id="results-title">Ranked candidates</h2>
+            <p class="hint">Deep Top-K model · predicted visit uplift</p>
+          </div>
+          <button type="button" id="export" class="secondary" disabled>Download ranking</button>
+        </div>
+        <div class="summary" id="summary" hidden>
+          <div><span>Selected</span><strong id="selected-count">0</strong></div>
+          <div><span>Estimated incremental visits</span><strong id="incremental">0</strong></div>
+        </div>
+        <p id="empty" class="empty">Upload a CSV or use the sample data to run the model.</p>
+        <div id="table-wrap" class="table-wrap" hidden>
+          <table>
+            <thead><tr><th scope="col">Rank</th><th scope="col">Candidate</th><th scope="col">Uplift (pp)</th><th scope="col">In budget</th></tr></thead>
+            <tbody id="rankings"></tbody>
+          </table>
+        </div>
+        <p class="hint" id="result-note" aria-live="polite"></p>
+      </section>
+    </div>
+    <section class="card evaluation" id="evaluation" aria-labelledby="evaluation-title">
+      <div>
+        <h2 id="evaluation-title">Held-out evaluation</h2>
+        <p>Compare incremental visit lift across targeting budgets on the Criteo test split.</p>
+        <p class="hint">The sample CSV is synthetic. Candidate scores are estimates. The evaluation uses real randomized treatment and visit labels from the benchmark.</p>
+        <a href="./metrics.json">View evaluation data</a>
+      </div>
+      <img src="./uplift-gain.png" width="1100" height="630" loading="lazy" alt="Cumulative uplift gain curves for the deep Top-K model, comparison models, and random targeting.">
+    </section>
+  </main>
+</body>
+</html>
