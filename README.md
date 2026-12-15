@@ -35,9 +35,23 @@ The central model is a 12 → 64 → 32 → 16 → 2 MLP with three ReLU hidden 
 | Response ranking | 8.613 | 3.753 | 6.646 | 4.108 |
 | Random targeting | 4.860 | 0.000 | 0.972 | 0.972 |
 
-Cumulative gain is inverse-propensity-weighted incremental visits per 1,000 eligible. AUUC integrates this gain over the budget fraction. Qini integrates the excess gain above the theoretical random line. The fixed-budget uplift is per selected candidate. The metrics characterize this benchmark sample and one split. In an exploratory `f0` subgroup above the training median, 20% targeting with Deep Top-K yielded an estimated 0.031 pp of uplift, with little detectable advantage over random assignment.
+Cumulative gain is inverse-propensity-weighted incremental visits per 1,000 eligible. AUUC integrates this gain over the budget fraction. Qini integrates the excess gain above the theoretical random line. The fixed-budget uplift is per selected candidate. The metrics characterize this benchmark sample and one split.
 
 ![Cumulative uplift gain on held-out Criteo data](docs/uplift-gain.png)
+
+## Failure analysis
+
+Held-out diagnostics for Deep Top-K are stored under `failure_analysis` in `artifacts/metrics.json` (and copied to `docs/`). They cover predicted-score tails, a denser budget sweep, and median splits on `f0`, `f6`, and `f9`.
+
+| Diagnostic | Finding on the 150,000-row test split |
+| --- | --- |
+| Negative predicted uplift | **25.6%** of rows have a negative score (mean 0.50 pp; p1 ≈ −5.07 pp, p99 ≈ 12.19 pp) |
+| Budget expansion | Selected uplift falls from **14.36 pp** at 5% to **9.25 / 5.18 / 2.09 pp** at 10% / 20% / 50% |
+| Still beats random? | Budgets 5%–50% all keep a positive vs-random 95% CI on the full test set |
+| Weak subgroups (top 20%) | `f0` and `f6` **above** the training median: uplift ≈ 0.03 pp and 0.13 pp; CIs include zero |
+| Stronger subgroups | `f0`/`f6` at or below median, and `f9` above median, retain clear gains vs random |
+
+Practical reading: the global ranking is useful, but large budgets dilute average lift by admitting near-zero or negative scores, and some feature regimes are effectively no better than random. Re-run with `python -m uplift.analyze_failures` after a retrain, or rely on the failure block written by `python -m uplift.train`.
 
 ## Run locally
 
@@ -60,10 +74,12 @@ Open `http://localhost:7860` for Gradio. Deep Top-K is the default. The logistic
 python -m pip install -r requirements-train.txt
 python -m uplift.train --data-dir data --rows 1000000
 python -m uplift.plot
+# Or, without retraining, refresh failure diagnostics from models.npz:
+python -m uplift.analyze_failures --data-dir data --rows 1000000
 cp artifacts/{deep_model.json,metrics.json,sample_candidates.csv} docs/
 ```
 
-Training downloads about 350 MB, validates the four SHA-256 digests, fits both neural objectives and the logistic baseline, and saves results under `artifacts/`. The test metrics use the same held-out rows across methods, with checkpoint selection performed on validation. `deep_model.json` stores the actual trained weights and preprocessing parameters. `models.npz` stores the same weights plus the logistic model for Gradio. The shipped app requires no training download.
+Training downloads about 350 MB, validates the four SHA-256 digests, fits both neural objectives and the logistic baseline, and saves results under `artifacts/`. The test metrics use the same held-out rows across methods, with checkpoint selection performed on validation. `deep_model.json` stores the actual trained weights and preprocessing parameters. `models.npz` stores the same weights plus the logistic model for Gradio. Training and `analyze_failures` both write the expanded `failure_analysis` block into `metrics.json`. The shipped app requires no training download.
 
 ## Sources and use
 

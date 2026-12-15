@@ -15,6 +15,7 @@ from torch.nn import functional as functional
 
 from .data import DATASET, DATASET_REVISION, CHECKSUMS, load_sample
 from .evaluate import BUDGETS, evaluate, pseudo_outcomes
+from .failure import analyze_failures
 from .predict import ARTIFACTS, FEATURES, Predictors, feature_matrix
 
 SEED = 41
@@ -150,12 +151,27 @@ def main():
                              "rows": len(test) * q // 100} for q in BUDGETS},
     }
     tested_predictions = scores["dfum"]
-    median = float(np.median(x[train, 0]))
-    subgroups = {}
-    for label, mask in {"f0_at_or_below_training_median": x[test, 0] <= median,
-                        "f0_above_training_median": x[test, 0] > median}.items():
-        subgroups[label] = {"rows": int(mask.sum()), "visit_rate": float(y[test][mask].mean()),
-                            **evaluate(tested_predictions[mask], z_test[mask])[0]}
+    failure = analyze_failures(x[train], x[test], y[test], tested_predictions, z_test)
+    subgroups = {
+        name: {
+            "rows": payload["rows"],
+            "visit_rate": payload["visit_rate"],
+            "auuc_per_1000": payload["auuc_per_1000"],
+            "qini_per_1000": payload["qini_per_1000"],
+            "budgets": {
+                key: {
+                    "rows": value["rows"],
+                    "uplift_pp": value["uplift_pp"],
+                    "vs_random_pp": value["vs_random_pp"],
+                    "vs_random_ci95_pp": value["vs_random_ci95_pp"],
+                }
+                for key, value in payload["budgets"].items()
+            },
+        }
+        for name, payload in failure["subgroups"].items()
+        if name.startswith("f0_")
+    }
+    median = failure["feature_medians"]["f0"]
 
     splits = {}
     for name, rows in {"train": train, "validation": val, "test": test}.items():
@@ -169,7 +185,8 @@ def main():
                         "temperature": TEMPERATURE, "epochs": EPOCHS, "learning_rate": 0.002,
                         "checkpoints": {str(alpha): {"epoch": fit[1][1], "history": fit[2]}
                                         for alpha, fit in fits.items()}},
-               "metrics": results, "deep_subgroups": subgroups, "f0_training_median": median}
+               "metrics": results, "deep_subgroups": subgroups, "f0_training_median": median,
+               "failure_analysis": failure}
     (args.output / "metrics.json").write_text(json.dumps(summary, indent=2) + "\n")
     first = curves["dfum"]
     table = pd.DataFrame({"fraction": first[:, 0], "random": first[:, 2],

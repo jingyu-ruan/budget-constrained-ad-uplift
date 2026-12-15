@@ -70,6 +70,8 @@
         <h2 id="evaluation-title">Held-out evaluation</h2>
         <p>Compare incremental visit lift across targeting budgets on the Criteo test split.</p>
         <p class="hint">The sample CSV is synthetic. Candidate scores are estimates. The evaluation uses real randomized treatment and visit labels from the benchmark.</p>
+        <h3>Failure analysis</h3>
+        <p>On the test split, <strong>25.6%</strong> of Deep Top-K scores are negative, and selected uplift falls from about <strong>14.4 pp</strong> at a 5% budget to <strong>2.1 pp</strong> at 50% as lower-ranked rows enter the set. Median splits on <code>f0</code> and <code>f6</code> above the training median show little detectable gain versus random at top 20%, while the complementary low-<code>f0</code>/<code>f6</code> halves and high-<code>f9</code> users retain clear advantages. Full tables live in <code>failure_analysis</code> inside the metrics file.</p>
         <a href="./metrics.json">View evaluation data</a>
       </div>
       <img src="./uplift-gain.png" width="1100" height="630" loading="lazy" alt="Cumulative uplift gain curves for the deep Top-K model, comparison models, and random targeting.">
